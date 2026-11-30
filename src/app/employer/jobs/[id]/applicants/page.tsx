@@ -151,7 +151,11 @@ async function Applicants({ params, searchParams }: PageProps) {
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <StageSelect applicationId={applicationId} stage={stage} />
+                    <StageSelect
+                      key={`${applicationId}-${stage}`}
+                      applicationId={applicationId}
+                      stage={stage}
+                    />
                     {/* Read-only skill profile from #74. */}
                     <Link
                       href={`/candidates/${candidate.id}`}
