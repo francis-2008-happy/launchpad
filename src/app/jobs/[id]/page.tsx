@@ -287,7 +287,10 @@ async function ApplySection({ jobId }: { jobId: string }) {
             <h2 className="text-xl font-bold">Interested in this opportunity?</h2>
             <p className="mt-2 text-sm text-muted">Sign in as a candidate to submit your application.</p>
           </div>
-          <Link href="/sign-in" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground sm:w-auto">
+          <Link
+            href={`/sign-in?next=${encodeURIComponent(`/jobs/${jobId}`)}`}
+            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground sm:w-auto"
+          >
             Sign in to apply
           </Link>
         </div>
