@@ -286,6 +286,48 @@ export type Database = {
           },
         ]
       }
+      mock_interview_answers: {
+        Row: {
+          answer: string
+          created_at: string
+          id: string
+          improvements: NonNullable<Json>
+          interview_id: string
+          question_index: number
+          strengths: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          created_at?: string
+          id?: string
+          improvements?: NonNullable<Json>
+          interview_id: string
+          question_index: number
+          strengths?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          id?: string
+          improvements?: NonNullable<Json>
+          interview_id?: string
+          question_index?: number
+          strengths?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_interview_answers_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "mock_interviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mock_interviews: {
         Row: {
           candidate_id: string

@@ -1,4 +1,10 @@
-import { MAX_DESCRIPTION_CHARS, interviewQuestionsPrompt, matchExplanationPrompt, resumeSummaryPrompt } from "./prompts";
+import {
+  MAX_DESCRIPTION_CHARS,
+  interviewFeedbackPrompt,
+  interviewQuestionsPrompt,
+  matchExplanationPrompt,
+  resumeSummaryPrompt,
+} from "./prompts";
 
 const base = {
   jobTitle: "Frontend Developer",
@@ -52,5 +58,21 @@ describe("interviewQuestionsPrompt", () => {
   it("cuts very long job descriptions", () => {
     const prompt = interviewQuestionsPrompt({ jobTitle: "D", jobDescription: "y".repeat(MAX_DESCRIPTION_CHARS + 10), requiredSkills: [] });
     expect(prompt).not.toContain("y".repeat(MAX_DESCRIPTION_CHARS + 1));
+  });
+});
+
+describe("interviewFeedbackPrompt", () => {
+  const base = { jobTitle: "Frontend Developer", question: "How do React hooks work?", skill: "React", answer: "Hooks let function components keep state." };
+
+  it("includes the question, the skill, and the answer", () => {
+    const prompt = interviewFeedbackPrompt(base);
+    expect(prompt).toContain("Job title: Frontend Developer");
+    expect(prompt).toContain("tests the skill: React");
+    expect(prompt).toContain("How do React hooks work?");
+    expect(prompt).toContain('"""\nHooks let function components keep state.\n"""');
+  });
+
+  it("says when it is a general question", () => {
+    expect(interviewFeedbackPrompt({ ...base, skill: null })).toContain("general question");
   });
 });
