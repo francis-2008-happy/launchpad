@@ -24,7 +24,15 @@ type GeminiResponse = {
 // What one attempt returned: the text, or whether it's worth trying the backup model.
 type Attempt = { text: string } | { error: AiUnavailableError; tryBackup: boolean };
 
-export async function generateText({ system, prompt }: { system: string; prompt: string }): Promise<string> {
+type GenerateOptions = {
+  system: string;
+  prompt: string;
+  // Ask the model to reply with JSON only (used for lists like interview questions).
+  // Our own code still checks the JSON before using it.
+  json?: boolean;
+};
+
+export async function generateText({ system, prompt, json = false }: GenerateOptions): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("GEMINI_API_KEY is not set. Add it to .env.local (see .env.example).");
@@ -32,16 +40,16 @@ export async function generateText({ system, prompt }: { system: string; prompt:
   }
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
 
-  let attempt = await callModel(model, apiKey, system, prompt);
+  let attempt = await callModel(model, apiKey, system, prompt, json);
   if ("error" in attempt && attempt.tryBackup && model !== BACKUP_MODEL) {
     console.warn(`Gemini model ${model} is busy, trying ${BACKUP_MODEL}.`);
-    attempt = await callModel(BACKUP_MODEL, apiKey, system, prompt);
+    attempt = await callModel(BACKUP_MODEL, apiKey, system, prompt, json);
   }
   if ("error" in attempt) throw attempt.error;
   return attempt.text;
 }
 
-async function callModel(model: string, apiKey: string, system: string, prompt: string): Promise<Attempt> {
+async function callModel(model: string, apiKey: string, system: string, prompt: string, json: boolean): Promise<Attempt> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}/${model}:generateContent`, {
@@ -51,7 +59,10 @@ async function callModel(model: string, apiKey: string, system: string, prompt: 
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         // Low temperature: steadier, more factual wording.
-        generationConfig: { temperature: 0.3 },
+        generationConfig: {
+          temperature: 0.3,
+          ...(json ? { responseMimeType: "application/json" } : {}),
+        },
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

@@ -19,7 +19,7 @@ declare
   adm uuid := gen_random_uuid();
   fresh uuid := gen_random_uuid();
   cand2 uuid := gen_random_uuid();
-  c1 uuid; c2 uuid; j_open uuid; j_closed uuid; s1 uuid; s2 uuid; app uuid; rep1 uuid; rep2 uuid; ma1 uuid;
+  c1 uuid; c2 uuid; j_open uuid; j_closed uuid; s1 uuid; s2 uuid; app uuid; rep1 uuid; rep2 uuid; ma1 uuid; mi1 uuid;
   n int; failed boolean; r text := '';
 begin
   -- Fixtures (as the database owner, no signed-in user)
@@ -56,6 +56,11 @@ begin
     values (j_open, cand, 80, 'x', 'f1') returning id into ma1;
   insert into public.match_analyses (job_id, candidate_id, score, explanation, skills_fingerprint)
     values (j_open, cand2, 50, 'x', 'f2');
+  -- Mock interviews (#94): practice questions for each candidate on the open job.
+  insert into public.mock_interviews (job_id, candidate_id, questions)
+    values (j_open, cand, '[{"question": "q1", "skill": null}]') returning id into mi1;
+  insert into public.mock_interviews (job_id, candidate_id, questions)
+    values (j_open, cand2, '[{"question": "q2", "skill": null}]');
 
   -- ===== Signed out (anon) =====
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -74,6 +79,8 @@ begin
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view candidate skills' || ' (' || n || ')';
   select count(*) into n from public.match_analyses;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view match analyses (' || n || ')';
+  select count(*) into n from public.mock_interviews;
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view mock interviews (' || n || ')';
   begin insert into public.skills (name, category) values ('anon skill', 'tool'); failed := false;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot add skills';
@@ -153,6 +160,15 @@ begin
   begin update public.match_analyses set score = 100 where id = ma1; get diagnostics n = row_count; failed := n = 0;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot change own match score';
+  -- Mock interviews (#94)
+  select count(*) into n from public.mock_interviews where job_id = j_open;
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'candidate sees only own mock interview (' || n || ')';
+  begin insert into public.mock_interviews (job_id, candidate_id, questions) values (j_closed, cand, '[]'); failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot create own mock interview';
+  begin update public.mock_interviews set questions = '[]' where id = mi1; get diagnostics n = row_count; failed := n = 0;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot change own mock interview';
   reset role;
 
   -- ===== Employer who owns the jobs =====
@@ -201,6 +217,8 @@ begin
   begin update public.match_analyses set score = 0 where id = ma1; get diagnostics n = row_count; failed := n = 0;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot change a match score';
+  select count(*) into n from public.mock_interviews;
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot see mock interviews, even of own applicant (' || n || ')';
   reset role;
 
   -- ===== Another employer =====
@@ -250,6 +268,8 @@ begin
   r := r || case when n = 3 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all repositories' || ' (' || n || ')';
   select count(*) into n from public.match_analyses where job_id = j_open;
   r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all match analyses (' || n || ')';
+  select count(*) into n from public.mock_interviews where job_id = j_open;
+  r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all mock interviews (' || n || ')';
   reset role;
 
   -- E'\n' (an escaped line break) works no matter how the file's own line breaks are saved.
