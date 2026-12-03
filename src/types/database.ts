@@ -337,6 +337,7 @@ export type Database = {
           github_username: string | null
           headline: string | null
           id: string
+          is_public: boolean
           location: string | null
           role: Database["public"]["Enums"]["user_role"] | null
           timezone: string | null
@@ -350,6 +351,7 @@ export type Database = {
           github_username?: string | null
           headline?: string | null
           id: string
+          is_public?: boolean
           location?: string | null
           role?: Database["public"]["Enums"]["user_role"] | null
           timezone?: string | null
@@ -362,6 +364,7 @@ export type Database = {
           github_username?: string | null
           headline?: string | null
           id?: string
+          is_public?: boolean
           location?: string | null
           role?: Database["public"]["Enums"]["user_role"] | null
           timezone?: string | null

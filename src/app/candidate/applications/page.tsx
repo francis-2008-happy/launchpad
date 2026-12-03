@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { CompanyLogo } from "@/components/company-logo";
 import { STAGE_LABELS } from "@/lib/applications/stages";
+import { ApplicationsRealtime } from "@/components/applications-realtime";
 
 export const metadata: Metadata = { title: "My applications | LaunchPad" };
 
@@ -44,6 +45,7 @@ async function ApplicationsContent() {
 
   return (
     <section className="mt-6">
+      <ApplicationsRealtime candidateId={user.id} />
       <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">My applications</h1>
       <p className="mt-2 text-muted">
         {rows.length} {rows.length === 1 ? "application" : "applications"}
