@@ -43,6 +43,11 @@ On Windows PowerShell, set the variables with `$env:NAME = "value"` before
 running `npm run test:e2e`. Set `PLAYWRIGHT_BASE_URL` to test a deployed
 environment instead of starting the local development server.
 
+The public-profile test also uses a synthetic candidate storage state. Set
+`PLAYWRIGHT_PUBLIC_PROFILE_USERNAME` to that candidate's GitHub username and
+make the synthetic candidate profile public in LaunchPad before running the
+suite. Public-profile and private-profile tests must never use real accounts.
+
 ## Sample data
 
 The skills list (about 70 languages, frameworks, tools, and practices) is added by a migration, so every environment has it.

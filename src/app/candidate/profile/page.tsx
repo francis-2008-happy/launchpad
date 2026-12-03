@@ -18,6 +18,7 @@ import { FeaturedProjects } from "@/components/featured-projects";
 import { FeaturedProjectEditor } from "@/components/featured-project-editor";
 import { FEATURED_MAX } from "@/lib/validation/featured";
 import { GitHubIcon } from "@/components/icons";
+import { PublicProfileControls } from "@/components/public-profile-controls";
 
 export const metadata: Metadata = {
   title: "Skill profile | LaunchPad",
@@ -46,7 +47,7 @@ async function ProfileContent() {
   if (!user) return null; // the proxy already sends signed-out visitors to sign in
 
   const [{ data: profile }, { data: evidence }, { data: repos }] = await Promise.all([
-    supabase.from("profiles").select("full_name, github_username, avatar_url, headline").eq("id", user.id).single(),
+    supabase.from("profiles").select("full_name, github_username, avatar_url, headline, is_public").eq("id", user.id).single(),
     supabase
       .from("candidate_skills")
       .select("source, skill:skills(name, category), repository:repositories(name, url)")
@@ -96,6 +97,11 @@ async function ProfileContent() {
         </div>
         {repoCount > 0 && <ImportReposButton hasImported variant="secondary" />}
       </section>
+
+      <PublicProfileControls
+        githubUsername={profile?.github_username ?? null}
+        initiallyPublic={profile?.is_public ?? false}
+      />
 
       {featured.length > 0 && (
         <section aria-labelledby="featured-heading" className="mt-10">
