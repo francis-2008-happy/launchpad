@@ -12,19 +12,26 @@ export function PublicProfileControls({
   githubUsername: string | null;
   initiallyPublic: boolean;
 }) {
+  // isPublic follows the checkbox; savedPublic is what the database holds.
   const [isPublic, setIsPublic] = useState(initiallyPublic);
+  const [savedPublic, setSavedPublic] = useState(initiallyPublic);
   const [copied, setCopied] = useState(false);
   const [state, action, pending] = useActionState(setPublicProfileAction, initialState);
 
   async function setPublicProfileAction(_previous: PublicProfileState, formData: FormData) {
     const checked = formData.get("is_public") === "on";
     const result = await setPublicProfile(checked);
-    setIsPublic(checked);
+    if (result.status === "success") {
+      setSavedPublic(checked);
+    } else {
+      setIsPublic(savedPublic); // saving failed, so show the real setting again
+    }
     return result;
   }
 
   async function copyLink() {
-    if (!githubUsername || !isPublic) return;
+    // Only share the link once the profile is actually saved as public.
+    if (!githubUsername || !savedPublic) return;
     const url = `${window.location.origin}/u/${encodeURIComponent(githubUsername)}`;
     await navigator.clipboard.writeText(url);
     setCopied(true);
@@ -59,7 +66,7 @@ export function PublicProfileControls({
           <button
             type="button"
             onClick={copyLink}
-            disabled={!githubUsername || !isPublic}
+            disabled={!githubUsername || !savedPublic}
             className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {copied ? "Copied!" : "Copy link"}

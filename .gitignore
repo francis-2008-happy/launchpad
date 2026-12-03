@@ -153,3 +153,8 @@ next-env.d.ts
 .vercel
 *.pem
 /build
+
+# Playwright
+/test-results
+/playwright-report
+/playwright/.cache
