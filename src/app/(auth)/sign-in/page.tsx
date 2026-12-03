@@ -37,45 +37,72 @@ const benefits = [
 export default function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
+  return (
+    <Suspense fallback={<div className="flex-1" />}>
+      <SignInContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function SignInContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; next?: string }>;
+}) {
+  const { error, next } = await searchParams;
+
   return (
     <main className="grid flex-1 grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
       <BrandPanel />
 
-      {/* Sign-in card */}
       <section className="flex items-center justify-center px-4 py-10 sm:px-6 sm:py-16">
         <div className="w-full max-w-md">
           <div className="rounded-3xl border border-border bg-card p-6 shadow-[0_24px_48px_-24px_rgba(15,31,26,0.25)] sm:p-10">
-            <p className="text-sm font-bold text-primary-text">Welcome to LaunchPad</p>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Sign in</h1>
+            <p className="text-sm font-bold text-primary-text">
+              Welcome to LaunchPad
+            </p>
+
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight">
+              Sign in
+            </h1>
+
             <p className="mt-3 text-muted">
-              Use your GitHub account. New here? Signing in creates your account, then you choose whether you&apos;re
-              a developer or hiring.
+              Use your GitHub account. New here? Signing in creates your
+              account, then you choose whether you&apos;re a developer or hiring.
             </p>
 
             <div className="mt-8">
-              <Suspense fallback={null}>
-                <SignInError searchParams={searchParams} />
-              </Suspense>
-              <GitHubSignInButton />
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950 dark:text-red-300"
+                >
+                  Sign in did not complete. Please try again.
+                </p>
+              )}
+
+              <GitHubSignInButton next={next} />
             </div>
 
-            {/* What we read, so people feel safe connecting GitHub. */}
             <div className="mt-8 flex gap-3 rounded-2xl bg-surface p-4">
               <ShieldIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary-text" />
               <div className="text-sm">
                 <p className="font-semibold">We only read public data</p>
                 <p className="mt-1 text-muted">
-                  Your public profile and public repositories. LaunchPad never posts, pushes code, or reads private
-                  repositories.
+                  Your public profile and public repositories. LaunchPad never
+                  posts, pushes code, or reads private repositories.
                 </p>
               </div>
             </div>
           </div>
 
           <p className="mt-6 text-center text-sm text-muted">
-            Hiring? Employers sign in with GitHub too, then choose <span className="font-semibold text-foreground">I&apos;m hiring</span>.
+            Hiring? Employers sign in with GitHub too, then choose{" "}
+            <span className="font-semibold text-foreground">
+              I&apos;m hiring
+            </span>.
           </p>
         </div>
       </section>

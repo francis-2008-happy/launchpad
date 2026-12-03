@@ -1,4 +1,6 @@
 import { STAGES, STAGE_LABELS, isStage } from "./stages";
+import { describe, it, expect } from "@jest/globals";
+
 
 describe("isStage", () => {
   it("accepts every allowed stage", () => {
