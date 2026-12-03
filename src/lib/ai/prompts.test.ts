@@ -1,4 +1,4 @@
-import { MAX_DESCRIPTION_CHARS, matchExplanationPrompt, resumeSummaryPrompt } from "./prompts";
+import { MAX_DESCRIPTION_CHARS, interviewQuestionsPrompt, matchExplanationPrompt, resumeSummaryPrompt } from "./prompts";
 
 const base = {
   jobTitle: "Frontend Developer",
@@ -34,5 +34,23 @@ describe("resumeSummaryPrompt", () => {
     const prompt = resumeSummaryPrompt(base);
     expect(prompt).toContain("- React (repositories: a, b)");
     expect(prompt).not.toContain("Docker");
+  });
+});
+
+describe("interviewQuestionsPrompt", () => {
+  it("lists the job title and each required skill", () => {
+    const prompt = interviewQuestionsPrompt({ jobTitle: "Backend Developer", jobDescription: "APIs.", requiredSkills: ["Node.js", "PostgreSQL"] });
+    expect(prompt).toContain("Job title: Backend Developer");
+    expect(prompt).toContain("- Node.js\n- PostgreSQL");
+  });
+
+  it("says when the job lists no skills", () => {
+    const prompt = interviewQuestionsPrompt({ jobTitle: "Developer", jobDescription: "d", requiredSkills: [] });
+    expect(prompt).toContain("- None listed");
+  });
+
+  it("cuts very long job descriptions", () => {
+    const prompt = interviewQuestionsPrompt({ jobTitle: "D", jobDescription: "y".repeat(MAX_DESCRIPTION_CHARS + 10), requiredSkills: [] });
+    expect(prompt).not.toContain("y".repeat(MAX_DESCRIPTION_CHARS + 1));
   });
 });

@@ -23,6 +23,7 @@ export type Database = {
           stage: Database["public"]["Enums"]["application_stage"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           created_at?: string
@@ -65,6 +66,7 @@ export type Database = {
           skill_id: string
           source: Database["public"]["Enums"]["skill_source"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -116,6 +118,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -151,6 +154,7 @@ export type Database = {
           job_id: string
           skill_id: string
         }
+        ComputedFields: never
         Insert: {
           job_id: string
           skill_id: string
@@ -189,6 +193,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -228,25 +233,26 @@ export type Database = {
           candidate_id: string
           created_at: string
           explanation: string
-          gaps: Json
+          gaps: NonNullable<Json>
           id: string
           job_id: string
           score: number
           skills_fingerprint: string
-          strengths: Json
+          strengths: NonNullable<Json>
           summary: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           created_at?: string
           explanation: string
-          gaps?: Json
+          gaps?: NonNullable<Json>
           id?: string
           job_id: string
           score: number
           skills_fingerprint: string
-          strengths?: Json
+          strengths?: NonNullable<Json>
           summary?: string | null
           updated_at?: string
         }
@@ -254,12 +260,12 @@ export type Database = {
           candidate_id?: string
           created_at?: string
           explanation?: string
-          gaps?: Json
+          gaps?: NonNullable<Json>
           id?: string
           job_id?: string
           score?: number
           skills_fingerprint?: string
-          strengths?: Json
+          strengths?: NonNullable<Json>
           summary?: string | null
           updated_at?: string
         }
@@ -280,6 +286,49 @@ export type Database = {
           },
         ]
       }
+      mock_interviews: {
+        Row: {
+          candidate_id: string
+          created_at: string
+          id: string
+          job_id: string
+          questions: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          candidate_id: string
+          created_at?: string
+          id?: string
+          job_id: string
+          questions?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          candidate_id?: string
+          created_at?: string
+          id?: string
+          job_id?: string
+          questions?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_interviews_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mock_interviews_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -293,6 +342,7 @@ export type Database = {
           timezone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -336,6 +386,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -385,6 +436,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           category: Database["public"]["Enums"]["skill_category"]
           created_at?: string

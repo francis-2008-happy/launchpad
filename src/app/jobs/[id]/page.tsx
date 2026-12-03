@@ -6,7 +6,9 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { CompanyLogo } from "@/components/company-logo";
 import { MatchAnalysisPanel } from "@/components/match-analysis";
+import { MockInterviewPanel } from "@/components/mock-interview";
 import { ApplyButton } from "@/components/apply-button";
+import { getMockInterview } from "@/lib/interview/mock-interview";
 import { getMatchAnalysis } from "@/lib/matching/analyze";
 
 export const metadata: Metadata = {
@@ -198,7 +200,7 @@ async function JobDetails({ params }: JobDetailsPageProps) {
         )}
       </section>
 
-      {/* AI match analysis (#77) */}
+      {/* AI match analysis (#77) and practice interview (#94), for candidates */}
       <MatchSection jobId={job.id} />
 
       {/* Company profile */}
@@ -243,9 +245,8 @@ async function JobDetails({ params }: JobDetailsPageProps) {
   );
 }
 
-// "Analyze my match" for candidates (#77). Signed-out visitors get a sign-in
-// prompt, and employers see nothing. Only the saved analysis is read here;
-// the AI runs only when the candidate clicks the button.
+// "Analyze my match" (#77) and "Practice interview" (#94) for candidates.
+// Signed-out visitors get a sign-in prompt, and employers see nothing.
 async function MatchSection({ jobId }: { jobId: string }) {
   const supabase = await createClient();
   const {
@@ -269,8 +270,18 @@ async function MatchSection({ jobId }: { jobId: string }) {
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (profile?.role !== "candidate") return null;
 
-  const saved = await getMatchAnalysis(jobId, user.id);
-  return <MatchAnalysisPanel jobId={jobId} saved={saved} />;
+  // Saved results only; the AI runs only when the candidate clicks a button.
+  const [savedMatch, savedInterview] = await Promise.all([
+    getMatchAnalysis(jobId, user.id),
+    getMockInterview(jobId, user.id),
+  ]);
+  return (
+    <>
+      <MatchAnalysisPanel jobId={jobId} saved={savedMatch} />
+      {/* AI mock interview (#94) */}
+      <MockInterviewPanel jobId={jobId} saved={savedInterview} />
+    </>
+  );
 }
 
 async function ApplySection({ jobId }: { jobId: string }) {
