@@ -164,3 +164,73 @@ describe("detectSkills", () => {
     expect(result).toEqual([{ skill: "Docker", source: "language" }]);
   });
 });
+
+// ---------- Edge cases (issue #97) ----------
+
+describe("skill detection edge cases", () => {
+  it("keeps a language with exactly 10% of the code, and drops one just below", () => {
+    expect(skills(detectLanguages({ Java: 900, Python: 100 }))).toEqual(["Java", "Python"]);
+    expect(skills(detectLanguages({ Java: 901, Python: 99 }))).toEqual(["Java"]);
+  });
+
+  it("keeps both languages when two are tied for largest", () => {
+    expect(skills(detectLanguages({ Go: 500, Rust: 500 }))).toEqual(["Go", "Rust"]);
+  });
+
+  it("returns nothing when every language has zero bytes", () => {
+    expect(detectLanguages({ TypeScript: 0, CSS: 0 })).toEqual([]);
+  });
+
+  it("reads peer dependencies and lowercases package names", () => {
+    expect(npmPackages(JSON.stringify({ peerDependencies: { React: "19" } }))).toEqual(["react"]);
+  });
+
+  it("returns no packages for valid JSON that is not a package.json", () => {
+    expect(npmPackages("null")).toEqual([]);
+    expect(npmPackages("[]")).toEqual([]);
+    expect(npmPackages(JSON.stringify({ name: "app" }))).toEqual([]);
+  });
+
+  it("normalises Python names and skips comment lines", () => {
+    expect(pythonPackages("Scikit_Learn==1.5\n# django is not used\n")).toEqual(["scikit-learn"]);
+  });
+
+  it("detects cloud providers from scoped npm packages", () => {
+    const files = {
+      "package.json": JSON.stringify({ dependencies: { "@aws-sdk/client-s3": "3", "@google-cloud/storage": "7" } }),
+    };
+    expect(skills(detectFromDependencyFiles(files))).toEqual(["AWS", "Google Cloud"]);
+  });
+
+  it("reads extra requirements files like requirements-dev.txt", () => {
+    expect(skills(detectFromDependencyFiles({ "requirements-dev.txt": "pytest\n" }))).toEqual(["Unit testing"]);
+  });
+
+  it("ignores a broken package.json without losing other files", () => {
+    const result = detectFromDependencyFiles({ "package.json": "{ not json", "requirements.txt": "flask\n" });
+    expect(skills(result)).toEqual(["Flask"]);
+  });
+
+  it("does not treat folder names that only end in 'test' as tests", () => {
+    expect(detectFromPaths(["contest/main.py", "latest/index.js"])).toEqual([]);
+  });
+
+  it("only counts GitHub Actions workflows at the top of the repository", () => {
+    expect(skills(detectFromPaths([".github/workflows/ci.yml"]))).toEqual(["CI/CD", "GitHub Actions"]);
+    expect(detectFromPaths(["docs/.github/workflows/ci.yml"])).toEqual([]);
+  });
+
+  it("ignores vendored and virtual environment code", () => {
+    expect(detectFromPaths(["vendor/lib/thing.test.js", ".venv/lib/test_x.py", "venv/Dockerfile"])).toEqual([]);
+  });
+
+  it("skips dependency files that are too deep or in third-party folders", () => {
+    expect(
+      dependencyFilesToFetch(["a/b/c/package.json", "node_modules/react/package.json", "server/package.json"]),
+    ).toEqual(["server/package.json"]);
+  });
+
+  it("finds nothing in an empty repository", () => {
+    expect(detectSkills({ languages: {}, paths: [], files: {} })).toEqual([]);
+  });
+});
