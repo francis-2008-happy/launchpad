@@ -1,9 +1,10 @@
 // Supabase ADMIN client: SERVER ONLY.
 // It uses the secret key, which skips Row Level Security, so it can do anything.
 //
-// We use it in exactly one place: saving match analyses (src/lib/matching/analyze.ts).
-// That table has no insert or update policies on purpose, so the browser can never
-// write a score; only our server code, after computing the score itself, can.
+// We use it only to save AI results: match analyses (src/lib/matching/analyze.ts) and
+// mock interview questions and feedback (src/lib/interview/mock-interview.ts).
+// Those tables have no insert or update policies on purpose, so the browser can never
+// write a score or fake feedback; only our server code, after checking it, can.
 // Do not use this client for anything RLS can express.
 //
 // Never import this file from a Client Component ("use client").
