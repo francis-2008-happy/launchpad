@@ -10,6 +10,9 @@
 //      (src/app/employer/jobs/[id]/applicants/actions.ts, #90). Email addresses live
 //      in Supabase Auth, which only the secret key can read, and only after RLS has
 //      confirmed the employer owns that application.
+//   3. Saving imported repositories and skill evidence (src/app/candidate/actions.ts,
+//      #99). Candidates cannot write those rows themselves, so a "verified" skill
+//      always comes from the server's scan of their real GitHub code.
 // Do not use this client for anything RLS can express.
 //
 // Never import this file from a Client Component ("use client").
