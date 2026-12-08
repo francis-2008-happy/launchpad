@@ -55,7 +55,7 @@ Every variable is explained in [.env.example](.env.example). Copy it to `.env.lo
 | `NEXT_PUBLIC_SITE_URL` | Links in emails, page metadata | `http://localhost:3000` locally, your domain in production |
 | `NEXT_PUBLIC_SUPABASE_URL` | Everything | Supabase, Project Settings, API Keys |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Everything | Supabase, Project Settings, API Keys |
-| `SUPABASE_SECRET_KEY` | Saving AI results, stage emails (server only) | Supabase, Project Settings, API Keys, Secret keys |
+| `SUPABASE_SECRET_KEY` | GitHub import, saving AI results, stage emails (server only) | Supabase, Project Settings, API Keys, Secret keys |
 | `GEMINI_API_KEY` | AI match analysis and mock interviews | [Google AI Studio](https://aistudio.google.com) |
 | `GEMINI_MODEL` | Optional: a different Gemini model | Leave empty for the default |
 | `GITHUB_TOKEN` | Optional: higher GitHub rate limit for the landing page preview | GitHub, personal access token, no scopes |
