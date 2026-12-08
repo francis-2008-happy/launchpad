@@ -41,7 +41,9 @@ export function validateCompany(input: CompanyInput): CompanyValidation {
     errors.website = "Enter a full link that starts with https://, for example https://example.com.";
   }
 
-  const description = input.description.trim();
+  // Browsers send line breaks as CRLF (2 characters) but count them as 1 in maxLength,
+  // so count them the same way here (#99).
+  const description = input.description.replace(/\r\n/g, "\n").trim();
   if (description.length > COMPANY_DESCRIPTION_MAX) {
     errors.description = `Description must be ${COMPANY_DESCRIPTION_MAX} characters or fewer.`;
   }

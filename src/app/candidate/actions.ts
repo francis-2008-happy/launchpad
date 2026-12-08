@@ -80,8 +80,10 @@ export async function importRepositories(): Promise<ImportState> {
   }
 
   // Remove repositories that were deleted on GitHub (or are no longer among the most recent).
+  // Featured projects are kept (#99): the candidate wrote a description for them, and an
+  // older project dropping out of the newest 30 should not silently delete it.
   const keep = selected.map((repo) => repo.id);
-  const remove = supabase.from("repositories").delete().eq("profile_id", user.id);
+  const remove = supabase.from("repositories").delete().eq("profile_id", user.id).eq("is_featured", false);
   const { error: removeError } = keep.length > 0 ? await remove.not("github_id", "in", `(${keep.join(",")})`) : await remove;
   if (removeError) console.error("Failed to remove old repositories:", removeError);
 
@@ -132,18 +134,36 @@ async function saveDetectedSkills(
     });
   });
 
-  // Start fresh, so skills removed from a repository disappear on refresh.
-  const { error: clearError } = await supabase.from("candidate_skills").delete().eq("profile_id", profileId);
-  if (clearError) {
-    console.error("Failed to clear old skills:", clearError);
+  // Save the new evidence FIRST, then remove evidence this import no longer found (#99).
+  // In this order a failed save leaves the previous profile as it was, instead of empty.
+  const { data: existing, error: existingError } = await supabase
+    .from("candidate_skills")
+    .select("id, repository_id, skill_id")
+    .eq("profile_id", profileId);
+  if (existingError) {
+    console.error("Failed to load old skills:", existingError);
     return null;
   }
+
   if (rows.length > 0) {
-    const { error: insertError } = await supabase.from("candidate_skills").insert(rows);
-    if (insertError) {
-      console.error("Failed to save skills:", insertError);
+    // One row per (repository, skill); if it already exists, just update its source.
+    const { error: saveError } = await supabase
+      .from("candidate_skills")
+      .upsert(rows, { onConflict: "repository_id,skill_id" });
+    if (saveError) {
+      console.error("Failed to save skills:", saveError);
       return null;
     }
+  }
+
+  const found = new Set(rows.map((row) => `${row.repository_id}:${row.skill_id}`));
+  const staleIds = existing
+    .filter((row) => !found.has(`${row.repository_id}:${row.skill_id}`))
+    .map((row) => row.id);
+  if (staleIds.length > 0) {
+    const { error: removeError } = await supabase.from("candidate_skills").delete().in("id", staleIds);
+    // Not fatal: the new skills are saved; an old one may linger until the next refresh.
+    if (removeError) console.error("Failed to remove old skills:", removeError);
   }
   return new Set(rows.map((row) => row.skill_id)).size;
 }

@@ -20,12 +20,17 @@ export async function generateMetadata({ params }: PublicProfileProps): Promise<
 
 export default async function PublicProfilePage({ params }: PublicProfileProps) {
   const { github_username } = await params;
+  // GitHub usernames are letters, numbers, and hyphens, up to 39 characters.
+  // Checking that first means the case-insensitive match below has no wildcards in it.
+  if (!/^[A-Za-z0-9-]{1,39}$/.test(github_username)) notFound();
+
   const supabase = await createClient();
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, full_name, github_username, avatar_url, headline, is_public, role")
-    .eq("github_username", github_username)
+    // GitHub usernames ignore case, so /u/janedoe finds JaneDoe (#99).
+    .ilike("github_username", github_username)
     .eq("is_public", true)
     .eq("role", "candidate")
     .maybeSingle();

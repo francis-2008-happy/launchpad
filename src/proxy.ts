@@ -60,7 +60,10 @@ export async function proxy(request: NextRequest) {
   };
 
   const pathname = request.nextUrl.pathname;
-  const isProtected = pathname.startsWith("/candidate") || pathname.startsWith("/employer");
+  // Match whole path segments, so "/candidates/123" (the applicant profile employers
+  // open) is not treated as the candidate-only "/candidate" area (#99).
+  const isUnder = (section: string) => pathname === section || pathname.startsWith(`${section}/`);
+  const isProtected = isUnder("/candidate") || isUnder("/employer");
   const isOnboarding = pathname.startsWith("/onboarding");
 
   // Signed-out users cannot open dashboards.
@@ -87,10 +90,10 @@ export async function proxy(request: NextRequest) {
     }
 
     // Each role stays out of the other's pages.
-    if (role === "candidate" && pathname.startsWith("/employer")) {
+    if (role === "candidate" && isUnder("/employer")) {
       return redirectWithCookies("/candidate/dashboard");
     }
-    if (role === "employer" && pathname.startsWith("/candidate")) {
+    if (role === "employer" && isUnder("/candidate")) {
       return redirectWithCookies("/employer/dashboard");
     }
   }
