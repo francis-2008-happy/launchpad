@@ -1,4 +1,7 @@
-
+// Server actions for the applicant review page.
+//   updateApplicantStage (#75, #90): changes an application's stage and emails the candidate.
+//   analyzeApplicant (#79): analyzes an applicant's match when the employer clicks Analyze.
+// Both are used with .bind(...), so the ids come from the server-rendered page.
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -23,10 +26,13 @@ export type StageState = {
 };
 
 // Changes an application's stage and notifies the candidate by email.
+// Row Level Security only lets the employer who owns the job do this, and only
+// the stage column can change.
 export async function updateApplicantStage(
   applicationId: string,
   stage: unknown,
 ): Promise<StageState> {
+  // Validate the stage before it reaches the database.
   if (!isStage(stage)) {
     return { status: "error", message: "Choose a valid stage." };
   }
@@ -139,6 +145,9 @@ export async function updateApplicantStage(
   return { status: "success", message: "Stage updated." };
 }
 
+// Analyzes an applicant's match (#79). Runs only when the employer clicks Analyze.
+// analyzeMatch also checks that this candidate applied to one of the signed-in
+// employer's jobs before doing anything.
 export async function analyzeApplicant(
   jobId: string,
   candidateId: string,
@@ -157,6 +166,7 @@ export async function analyzeApplicant(
     };
   }
 
+  // Reload the page data so the new score shows and the ranking updates.
   revalidatePath(`/employer/jobs/${jobId}/applicants`);
 
   return { status: "success" };

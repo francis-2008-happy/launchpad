@@ -1,4 +1,6 @@
-
+// Email notifications (issue #90). SERVER ONLY: it reads RESEND_API_KEY.
+// Sends a candidate an email when an employer changes their application stage.
+// Tests: email.test.ts.
 import { Resend } from "resend";
 
 type ApplicationStageEmail = {
@@ -8,7 +10,9 @@ type ApplicationStageEmail = {
   stage: string;
 };
 
-function escapeHtml(value: string): string {
+// Makes text safe to put inside HTML, so a job title like "<script>" shows as
+// plain text in the email instead of running as code.
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
     const entities: Record<string, string> = {
       "&": "&amp;",
