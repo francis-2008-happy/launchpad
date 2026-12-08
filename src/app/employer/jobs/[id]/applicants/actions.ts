@@ -1,28 +1,32 @@
-// Server action for analyzing an applicant's match from the applicant review
-// page (issue #79). Runs only when the employer clicks Analyze.
-// It's used with .bind(null, jobId, candidateId), so both ids come from the
-// server-rendered page. analyzeMatch also checks that this candidate applied to
-// one of the signed-in employer's jobs before doing anything.
+
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendApplicationStageEmail } from "@/lib/email";
 import { AiUnavailableError } from "@/lib/ai/gemini";
-import { isStage } from "@/lib/applications/stages";
+import {
+  isStage,
+  STAGE_LABELS,
+} from "@/lib/applications/stages";
 import { MatchError, analyzeMatch } from "@/lib/matching/analyze";
 
-export type AnalyzeApplicantState = { status: "idle" | "success" | "error"; message?: string };
+export type AnalyzeApplicantState = {
+  status: "idle" | "success" | "error";
+  message?: string;
+};
 
-export type StageState = { status: "idle" | "success" | "error"; message?: string };
+export type StageState = {
+  status: "idle" | "success" | "error";
+  message?: string;
+};
 
-// Changes an application's stage (issue #75). Row Level Security only lets the
-// employer who owns the job do this, and only the stage column can change.
-
+// Changes an application's stage and notifies the candidate by email.
 export async function updateApplicantStage(
   applicationId: string,
   stage: unknown,
 ): Promise<StageState> {
-  // Validate the stage before it reaches the database.
   if (!isStage(stage)) {
     return { status: "error", message: "Choose a valid stage." };
   }
@@ -37,10 +41,10 @@ export async function updateApplicantStage(
     return { status: "error", message: "Sign in to update stages." };
   }
 
-  // Confirm that the application exists and retrieve its job ID.
+  // Retrieve the current application details before updating.
   const { data: application, error: applicationError } = await supabase
     .from("applications")
-    .select("job_id")
+    .select("job_id, candidate_id, stage")
     .eq("id", applicationId)
     .maybeSingle();
 
@@ -54,6 +58,11 @@ export async function updateApplicantStage(
 
   if (!application) {
     return { status: "error", message: "Application not found." };
+  }
+
+  // Do not update or send an email if the stage is unchanged.
+  if (application.stage === stage) {
+    return { status: "success", message: "Stage is already up to date." };
   }
 
   // RLS ensures that only the employer who owns the job can update it.
@@ -78,6 +87,51 @@ export async function updateApplicantStage(
     };
   }
 
+  // The stage is already saved. Email problems must never undo this change.
+  try {
+    const { data: job, error: jobError } = await supabase
+      .from("jobs")
+      .select("title, company_id")
+      .eq("id", application.job_id)
+      .single();
+
+    if (jobError || !job) {
+      throw new Error("Could not retrieve job details for notification.");
+    }
+
+    const { data: company, error: companyError } = await supabase
+      .from("companies")
+      .select("name")
+      .eq("id", job.company_id)
+      .single();
+
+    if (companyError || !company) {
+      throw new Error("Could not retrieve company details for notification.");
+    }
+
+    // Retrieve the candidate's email from Supabase Auth on the server.
+    const admin = createAdminClient();
+
+    const { data: candidateData, error: candidateError } =
+      await admin.auth.admin.getUserById(application.candidate_id);
+
+    if (candidateError || !candidateData.user?.email) {
+      throw new Error("Could not retrieve candidate email address.");
+    }
+
+    await sendApplicationStageEmail({
+      to: candidateData.user.email,
+      jobTitle: job.title,
+      companyName: company.name,
+      stage: STAGE_LABELS[stage],
+    });
+  } catch (emailError) {
+    console.error(
+      "Application stage notification failed:",
+      emailError,
+    );
+  }
+
   revalidatePath(`/employer/jobs/${application.job_id}/applicants`);
   revalidatePath("/candidate", "layout");
   revalidatePath("/candidate/applications");
@@ -85,18 +139,25 @@ export async function updateApplicantStage(
   return { status: "success", message: "Stage updated." };
 }
 
-
-export async function analyzeApplicant(jobId: string, candidateId: string): Promise<AnalyzeApplicantState> {
+export async function analyzeApplicant(
+  jobId: string,
+  candidateId: string,
+): Promise<AnalyzeApplicantState> {
   try {
     await analyzeMatch(jobId, candidateId);
   } catch (error) {
     if (error instanceof MatchError || error instanceof AiUnavailableError) {
       return { status: "error", message: error.message };
     }
+
     console.error("Applicant analysis failed:", error);
-    return { status: "error", message: "Something went wrong. Please try again." };
+    return {
+      status: "error",
+      message: "Something went wrong. Please try again.",
+    };
   }
-  // Reload the page data so the new score shows and the ranking updates.
+
   revalidatePath(`/employer/jobs/${jobId}/applicants`);
+
   return { status: "success" };
 }
