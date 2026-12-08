@@ -4,6 +4,9 @@ import Link from "next/link";
 import { JobSearchForm } from "@/components/job-search-form";
 import { createClient } from "@/lib/supabase/server";
 
+// Database ids are UUIDs; anything else in ?skill= cannot match a skill.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type JobsPageProps = {
   searchParams: Promise<{
     q?: string;
@@ -56,17 +59,13 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
     .eq("is_hidden", false)
     .order("created_at", { ascending: false });
 
-  // Keyword searches both the job title and description.
+  // Keyword searches both the job title and description (#99).
+  // The value is wrapped in double quotes so commas and brackets (as in "React, Node"
+  // or "C++ (embedded)") cannot break the filter. Characters with a special meaning in
+  // the search (% _ * \ ") become "_", which matches any single character.
   if (keyword) {
-    const safeKeyword = keyword
-      .replace(/\\/g, "\\\\")
-      .replace(/%/g, "\\%")
-      .replace(/_/g, "\\_")
-      .replace(/,/g, "\\,");
-
-    jobsQuery = jobsQuery.or(
-      `title.ilike.%${safeKeyword}%,description.ilike.%${safeKeyword}%`,
-    );
+    const pattern = keyword.replace(/[%_*\\"]/g, "_");
+    jobsQuery = jobsQuery.or(`title.ilike."%${pattern}%",description.ilike."%${pattern}%"`);
   }
 
   // Filter by location.
@@ -86,9 +85,19 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
     jobsQuery = jobsQuery.eq("is_remote", false);
   }
 
-  // Filter by required skill.
+  // Filter by required skill (#99). First find the jobs that need this skill, then keep
+  // only those. (Filtering on job_skills directly would only hide the other skill chips,
+  // not the jobs.) An id that is not a valid UUID matches nothing.
+  let skillFilterFailed = false;
   if (skillId) {
-    jobsQuery = jobsQuery.eq("job_skills.skill_id", skillId);
+    const { data: matches, error: skillError } = UUID_PATTERN.test(skillId)
+      ? await supabase.from("job_skills").select("job_id").eq("skill_id", skillId)
+      : { data: [], error: null };
+    if (skillError) {
+      console.error("Failed to filter jobs by skill:", skillError);
+      skillFilterFailed = true;
+    }
+    jobsQuery = jobsQuery.in("id", (matches ?? []).map((match) => match.job_id));
   }
 
   const { data: jobs, error } = await jobsQuery;
@@ -97,6 +106,8 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
     console.error("Failed to load jobs:", error);
   }
 
+  // Show an error instead of "No jobs found" when the search itself failed.
+  const searchFailed = Boolean(error) || skillFilterFailed;
   const results = jobs ?? [];
 
   return (
@@ -134,8 +145,12 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
         )}
       </div>
 
-      {/* Empty state */}
-      {results.length === 0 ? (
+      {searchFailed ? (
+        <div role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-10 text-center text-red-700 dark:bg-red-950 dark:text-red-300">
+          <h2 className="text-lg font-bold">Search isn&apos;t working right now</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm">Please try again in a moment.</p>
+        </div>
+      ) : /* Empty state */ results.length === 0 ? (
         <div className="mt-5 rounded-2xl border border-dashed border-border bg-surface px-6 py-14 text-center">
           <h2 className="text-lg font-bold">No jobs found</h2>
 
@@ -175,7 +190,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
                   <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                     {/* Job information */}
                     <div className="min-w-0">
-                      <h3 className="text-xl font-bold tracking-tight">
+                      <h3 className="break-words text-xl font-bold tracking-tight">
                         {job.title}
                       </h3>
 

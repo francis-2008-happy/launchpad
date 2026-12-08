@@ -44,7 +44,9 @@ export function validateJob(input: JobInput): JobValidation {
     errors.title = `Job title must be ${JOB_TITLE_MAX} characters or fewer.`;
   }
 
-  const description = input.description.trim();
+  // Browsers send line breaks as CRLF (2 characters) but count them as 1 in maxLength,
+  // so count them the same way here (#99).
+  const description = input.description.replace(/\r\n/g, "\n").trim();
   if (description.length === 0) {
     errors.description = "Describe the job so candidates know what they would work on.";
   } else if (description.length > JOB_DESCRIPTION_MAX) {
