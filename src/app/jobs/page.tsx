@@ -52,6 +52,8 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
       `,
     )
     .eq("status", "open")
+    // Database rules already hide moderated jobs; this also keeps them out for admins (#96).
+    .eq("is_hidden", false)
     .order("created_at", { ascending: false });
 
   // Keyword searches both the job title and description.

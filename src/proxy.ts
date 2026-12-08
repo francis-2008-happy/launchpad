@@ -4,6 +4,7 @@
 //    cannot save cookies, so the refreshed session is saved here.
 // 2. Protects pages by role (#9): signed-out users cannot open dashboards, new users
 //    pick a role at /onboarding first, and each role stays out of the other's pages.
+//    Only admins can open /admin (#96).
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { dashboardPathFor } from "@/lib/roles";
@@ -60,7 +61,8 @@ export async function proxy(request: NextRequest) {
   };
 
   const pathname = request.nextUrl.pathname;
-  const isProtected = pathname.startsWith("/candidate") || pathname.startsWith("/employer");
+  const isAdminPage = pathname.startsWith("/admin");
+  const isProtected = pathname.startsWith("/candidate") || pathname.startsWith("/employer") || isAdminPage;
   const isOnboarding = pathname.startsWith("/onboarding");
 
   // Signed-out users cannot open dashboards.
@@ -92,6 +94,11 @@ export async function proxy(request: NextRequest) {
     }
     if (role === "employer" && pathname.startsWith("/candidate")) {
       return redirectWithCookies("/employer/dashboard");
+    }
+
+    // Only admins can open the moderation pages (#96).
+    if (role !== "admin" && isAdminPage) {
+      return redirectWithCookies(dashboardPathFor(role));
     }
   }
 
