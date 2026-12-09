@@ -77,9 +77,21 @@ export function computeMatch(required: RequiredSkill[], evidence: Evidence[]): M
 // the candidate's evidence. A cached analysis is still valid only while this hash
 // is the same. Order does not matter, so the same data always gives the same hash.
 export function skillsFingerprint(required: RequiredSkill[], evidence: Evidence[]): string {
-  const requiredPart = required.map((skill) => skill.id).sort().join(",");
+  return fingerprintFromIds(
+    required.map((skill) => skill.id),
+    evidence.map((item) => ({ skillId: item.skillId, repositoryId: item.repository.id })),
+  );
+}
+
+// The same fingerprint from ids only, for pages that do not load repository names
+// (the applicants list, #99, uses it to spot out-of-date scores).
+export function fingerprintFromIds(
+  requiredSkillIds: string[],
+  evidence: { skillId: string; repositoryId: string }[],
+): string {
+  const requiredPart = [...requiredSkillIds].sort().join(",");
   const evidencePart = evidence
-    .map((item) => `${item.skillId}:${item.repository.id}`)
+    .map((item) => `${item.skillId}:${item.repositoryId}`)
     .sort()
     .join(",");
   return createHash("sha256").update(`${requiredPart}|${evidencePart}`).digest("hex").slice(0, 32);

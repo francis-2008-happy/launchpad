@@ -7,6 +7,8 @@
 //
 // Ranking (issue #79): ?sort=match orders applicants by their cached match score.
 // The score explains how well proven skills fit the job; the employer decides.
+// A score is "out of date" (#99) when the job's skills or the applicant's evidence
+// changed since it was made. It is still shown, labelled, but ranks after current scores.
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,6 +19,7 @@ import { StageSelect } from "@/components/stage-select";
 import { oneLine, parseSortOrder, sortApplicants, type SortOrder } from "@/lib/applicants/ranking";
 import { topSkillsByCandidate } from "@/lib/applicants/top-skills";
 import { matchLabel } from "@/lib/matching/label";
+import { fingerprintFromIds } from "@/lib/matching/score";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -71,25 +74,43 @@ async function Applicants({ params, searchParams }: PageProps) {
 
   // Every applicant's skill evidence and cached match analysis, one query each.
   const candidateIds = (applications ?? []).flatMap((a) => (a.candidate ? [a.candidate.id] : []));
-  const [{ data: evidence }, { data: analyses }] = candidateIds.length
+  const [{ data: evidence }, { data: analyses }, { data: jobSkills }] = candidateIds.length
     ? await Promise.all([
-        supabase.from("candidate_skills").select("profile_id, repository_id, skill:skills(name)").in("profile_id", candidateIds),
-        supabase.from("match_analyses").select("candidate_id, score, explanation").eq("job_id", job.id),
+        supabase
+          .from("candidate_skills")
+          .select("profile_id, skill_id, repository_id, skill:skills(name)")
+          .in("profile_id", candidateIds),
+        supabase.from("match_analyses").select("candidate_id, score, explanation, skills_fingerprint").eq("job_id", job.id),
+        supabase.from("job_skills").select("skill_id").eq("job_id", job.id),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
   const topSkills = topSkillsByCandidate(evidence ?? []);
   const analysisFor = new Map((analyses ?? []).map((a) => [a.candidate_id, a]));
+
+  // What each applicant's fingerprint is now, to compare with the saved analysis.
+  const requiredSkillIds = (jobSkills ?? []).map((row) => row.skill_id);
+  const currentFingerprint = (candidateId: string) =>
+    fingerprintFromIds(
+      requiredSkillIds,
+      (evidence ?? [])
+        .filter((row) => row.profile_id === candidateId)
+        .map((row) => ({ skillId: row.skill_id, repositoryId: row.repository_id })),
+    );
 
   const applicants = sortApplicants(
     (applications ?? []).flatMap((application) => {
       if (!application.candidate) return [];
       const analysis = analysisFor.get(application.candidate.id);
+      const isStale = analysis ? analysis.skills_fingerprint !== currentFingerprint(application.candidate.id) : false;
       return [
         {
           ...application,
           candidate: application.candidate,
           appliedAt: application.created_at,
-          score: analysis?.score ?? null,
+          // Out-of-date scores don't count for "Best match"; they sort with the unanalyzed.
+          score: analysis && !isStale ? analysis.score : null,
+          savedScore: analysis?.score ?? null,
+          isStale,
           explanation: analysis?.explanation ?? null,
         },
       ];
@@ -117,7 +138,7 @@ async function Applicants({ params, searchParams }: PageProps) {
         </div>
       ) : (
         <ul className="mt-8 grid grid-cols-1 gap-4">
-          {applicants.map(({ id: applicationId, stage, created_at, candidate, score, explanation }) => {
+          {applicants.map(({ id: applicationId, stage, created_at, candidate, savedScore, isStale, explanation }) => {
             const name = candidate.full_name || candidate.github_username || "Unnamed candidate";
             const skills = topSkills.get(candidate.id) ?? [];
             return (
@@ -168,17 +189,23 @@ async function Applicants({ params, searchParams }: PageProps) {
 
                 {/* Match score (#79): cached analysis, or a button to run one. */}
                 <div className="mt-4 flex flex-col gap-2 rounded-xl bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-                  {score !== null ? (
+                  {savedScore !== null && isStale ? (
+                    <p className="min-w-0 text-sm text-muted">
+                      <span className="font-bold tabular-nums line-through">{savedScore}/100</span>
+                      <span className="font-semibold"> · Out of date.</span> The job&apos;s skills or this
+                      applicant&apos;s repositories changed. Click Refresh for a current score.
+                    </p>
+                  ) : savedScore !== null ? (
                     <p className="min-w-0 text-sm">
-                      <span className="font-bold tabular-nums text-primary-text">{score}/100</span>
-                      <span className="font-semibold"> · {matchLabel(score)}</span>
+                      <span className="font-bold tabular-nums text-primary-text">{savedScore}/100</span>
+                      <span className="font-semibold"> · {matchLabel(savedScore)}</span>
                       {explanation && <span className="block text-muted sm:inline"> {oneLine(explanation)}</span>}
                     </p>
                   ) : (
                     <p className="text-sm text-muted">Not analyzed yet</p>
                   )}
                   <div className="shrink-0">
-                    <AnalyzeApplicantButton jobId={job.id} candidateId={candidate.id} analyzed={score !== null} />
+                    <AnalyzeApplicantButton jobId={job.id} candidateId={candidate.id} analyzed={savedScore !== null} />
                   </div>
                 </div>
 
