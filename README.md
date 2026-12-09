@@ -149,6 +149,28 @@ The app is hosted on [Vercel](https://vercel.com). Every pull request gets a pre
 4. Add the production `/auth/callback` URL to Supabase's Redirect URLs (Getting started, step 2).
 
 The full release check is in [docs/release-checklist.md](docs/release-checklist.md).
+## Demo data
+
+For the demo video, `supabase/seed/demo-data.sql` adds a clean set of synthetic data: 3 companies, 8 jobs with required skills, and 6 candidates with repositories, skills, and applications at different stages. Two candidates have public profiles.
+
+All demo accounts are fake. Their emails end in `@demo.launchpad.invalid`, their GitHub usernames start with `lpdemo-`, nobody can sign in as them, and their repository links are placeholders. Running the script again replaces the old demo data with a fresh copy.
+
+1. (Optional) To have the demo candidates apply to your own jobs, set `presenter_employer_github` at the top of the script to your employer GitHub username.
+2. Run:
+
+   ```bash
+   npx supabase@3.1.0 db query --remote --yes -f supabase/seed/demo-data.sql
+   ```
+
+To clean out old test data first:
+
+1. See what is in the database (read only):
+
+   ```bash
+   npx supabase@3.1.0 db query --remote -f supabase/seed/review-test-data.sql
+   ```
+
+2. List the test accounts, companies, or jobs to remove in `supabase/seed/remove-test-data.sql`, then run it. It starts as a dry run that only reports what it would delete. Set `dry_run` to `false` and run it again to delete.
 
 ## Project structure
 

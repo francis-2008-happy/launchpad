@@ -24,6 +24,18 @@ describe("validateCompany", () => {
     expect(result).toEqual({ ok: true, data: { name: "Brightpath Labs", website: null, description: null } });
   });
 
+  it("counts a browser line break (\\r\\n) as one character, like the form does (#99)", () => {
+    // Exactly at the limit when each line break counts as 1, but over it if \r\n counted as 2.
+    const line = "a".repeat(99);
+    const description = Array(20).fill(line).join("\r\n"); // 20 * 99 + 19 = 1999 characters
+    const result = validateCompany({ ...validCompany, description: description + "b" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.description).toHaveLength(COMPANY_DESCRIPTION_MAX);
+      expect(result.data.description).not.toContain("\r");
+    }
+  });
+
   it("requires a name", () => {
     const result = validateCompany({ ...validCompany, name: "   " });
     expect(result).toEqual({ ok: false, errors: { name: "Enter your company name." } });

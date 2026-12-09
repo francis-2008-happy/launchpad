@@ -102,7 +102,7 @@ async function JobDetails({ params }: JobDetailsPageProps) {
               Job opportunity
             </p>
 
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 break-words text-3xl font-extrabold tracking-tight sm:text-4xl">
               {job.title}
             </h1>
 
@@ -133,7 +133,7 @@ async function JobDetails({ params }: JobDetailsPageProps) {
           About this role
         </h2>
 
-        <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-muted">
+        <div className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-muted">
           {job.description}
         </div>
       </section>
@@ -234,7 +234,7 @@ async function JobDetails({ params }: JobDetailsPageProps) {
           </div>
         </div>
 
-        <div className="mt-5 whitespace-pre-wrap text-sm leading-7 text-muted">
+        <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-muted">
           {company.description || "No company description provided."}
         </div>
       </section>

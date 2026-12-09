@@ -20,7 +20,7 @@ declare
   fresh uuid := gen_random_uuid();
   cand2 uuid := gen_random_uuid();
   c1 uuid; c2 uuid; j_open uuid; j_closed uuid; s1 uuid; s2 uuid; app uuid; rep1 uuid; rep2 uuid; ma1 uuid; mi1 uuid; mi2 uuid; mia1 uuid;
-  n int; failed boolean; r text := '';
+  n int; failed boolean; r text := ''; r_name text;
 begin
   -- Fixtures (as the database owner, no signed-in user)
   insert into auth.users (id, email, aud, role) values
@@ -124,6 +124,19 @@ begin
   begin update public.profiles set headline = 'Hi' where id = cand; get diagnostics n = row_count; failed := n = 0;
   exception when others then failed := true; end;
   r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate can edit own profile';
+  -- #99: GitHub details come from sign up only, so nobody can claim another GitHub account.
+  begin update public.profiles set github_username = 'torvalds' where id = cand; failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot change own github_username';
+  begin update public.profiles set avatar_url = 'https://evil.example/a.png' where id = cand; failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot change own avatar_url';
+  begin update public.profiles set is_public = true where id = cand; get diagnostics n = row_count; failed := n = 0;
+  exception when others then failed := true; end;
+  r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate can make own profile public';
+  begin update public.repositories set github_id = 4242 where id = rep1; failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot change repository details';
   update public.profiles set headline = 'hacked' where id = emp; get diagnostics n = row_count;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot edit another profile';
   begin insert into public.skills (name, category) values ('ZZ Cand Skill', 'tool'); failed := false;
@@ -138,7 +151,8 @@ begin
   r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'candidate sees only own skills' || ' (' || n || ')';
   begin insert into public.repositories (profile_id, github_id, name, url) values (cand, 1003, 'new-repo', 'https://github.com/t_cand/new-repo'); failed := false;
   exception when others then failed := true; end;
-  r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate can import own repository';
+  -- Since #99, only the server's import (secret key) adds repositories, so "verified" can't be faked.
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot insert a repository directly';
   begin insert into public.repositories (profile_id, github_id, name, url) values (cand, 1001, 'dupe', 'https://github.com/t_cand/dupe'); failed := false;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot import the same GitHub repo twice';
@@ -147,7 +161,7 @@ begin
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot import a repository for someone else';
   begin insert into public.candidate_skills (profile_id, skill_id, repository_id, source) values (cand, s2, rep1, 'dependency'); failed := false;
   exception when others then failed := true; end;
-  r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate can add a skill proved by own repository';
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot insert skill evidence directly';
   begin insert into public.candidate_skills (profile_id, skill_id, repository_id, source) values (cand, s2, rep2, 'dependency'); failed := false;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot use another candidate''s repository as proof';
@@ -217,9 +231,9 @@ begin
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot create company for someone else';
   select count(*) into n from public.repositories where profile_id = cand;
-  r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'employer sees repositories of own applicant' || ' (' || n || ')';
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'employer sees repositories of own applicant' || ' (' || n || ')';
   select count(*) into n from public.candidate_skills where profile_id = cand;
-  r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'employer sees skills of own applicant' || ' (' || n || ')';
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'employer sees skills of own applicant' || ' (' || n || ')';
   select count(*) into n from public.repositories where profile_id = cand2;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot see repositories of a non-applicant' || ' (' || n || ')';
   update public.repositories set name = 'hacked' where id = rep1; get diagnostics n = row_count;
@@ -284,13 +298,93 @@ begin
   update public.companies set name = 'Admin edit' where id = c1; get diagnostics n = row_count;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'admin cannot edit company details';
   select count(*) into n from public.repositories where profile_id in (cand, cand2);
-  r := r || case when n = 3 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all repositories' || ' (' || n || ')';
+  r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all repositories' || ' (' || n || ')';
   select count(*) into n from public.match_analyses where job_id = j_open;
   r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all match analyses (' || n || ')';
   select count(*) into n from public.mock_interviews where job_id = j_open;
   r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all mock interviews (' || n || ')';
   select count(*) into n from public.mock_interview_answers where interview_id in (mi1, mi2);
   r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin sees all mock interview answers (' || n || ')';
+  reset role;
+
+  -- ===== Admin moderation (#96) =====
+  -- Company c1 now has two open jobs: j_open and 'New' (j_closed was deleted above).
+  perform set_config('request.jwt.claims', json_build_object('sub', emp, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin update public.jobs set is_hidden = true where id = j_open; failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot hide own job directly';
+  begin perform public.moderate_job(j_open, true); failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot call moderate_job';
+  begin insert into public.jobs (company_id, title, description, is_hidden) values (c1, 'Pre-hidden', 'd', true); failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot create a hidden job';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin perform public.moderate_job(j_open, true); failed := false;
+  exception when others then failed := true; end;
+  r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'admin can hide a job';
+  reset role;
+
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+  select count(*) into n from public.jobs where company_id = c1;
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'anon does not see a hidden job (' || n || ')';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', cand2, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin insert into public.applications (job_id, candidate_id) values (j_open, cand2); failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot apply to a hidden job';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin perform public.moderate_company(c1, true); failed := false;
+  exception when others then failed := true; end;
+  r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'admin can hide a company';
+  select count(*) into n from public.jobs where company_id = c1;
+  r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'admin still sees jobs of a hidden company (' || n || ')';
+  select name into r_name from public.companies where id = c1;
+  r := r || case when r_name = 'Acme' then E'\nPASS ' else E'\nFAIL ' end || 'moderate_company changes only is_hidden';
+  reset role;
+
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+  select count(*) into n from public.jobs where company_id = c1;
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon does not see jobs of a hidden company (' || n || ')';
+  reset role;
+
+  -- cand2 did not apply to any c1 job; cand applied to j_open.
+  perform set_config('request.jwt.claims', json_build_object('sub', cand2, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.jobs where company_id = c1;
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'candidate does not see jobs of a hidden company (' || n || ')';
+  reset role;
+
+  -- #99: a candidate still sees a job they applied to, so it stays in "My applications".
+  perform set_config('request.jwt.claims', json_build_object('sub', cand, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.jobs where company_id = c1;
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'candidate still sees the hidden job they applied to (' || n || ')';
+  reset role;
+  update public.jobs set status = 'closed' where id = j_open;  -- as the database owner
+  set local role authenticated;
+  select count(*) into n from public.jobs where id = j_open;
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'candidate still sees a closed job they applied to (' || n || ')';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', emp, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.jobs where company_id = c1;
+  r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'owner still sees own hidden jobs (' || n || ')';
+  begin update public.companies set is_hidden = false where id = c1; failed := false;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'owner cannot unhide own company';
   reset role;
 
   -- E'\n' (an escaped line break) works no matter how the file's own line breaks are saved.
