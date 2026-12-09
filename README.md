@@ -149,6 +149,7 @@ The app is hosted on [Vercel](https://vercel.com). Every pull request gets a pre
 4. Add the production `/auth/callback` URL to Supabase's Redirect URLs (Getting started, step 2).
 
 The full release check is in [docs/release-checklist.md](docs/release-checklist.md).
+
 ## Demo data
 
 For the demo video, `supabase/seed/demo-data.sql` adds a clean set of synthetic data: 3 companies, 8 jobs with required skills, and 6 candidates with repositories, skills, and applications at different stages. Two candidates have public profiles.

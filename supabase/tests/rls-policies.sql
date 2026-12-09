@@ -76,12 +76,13 @@ begin
   r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'anon sees skills only for open job (' || n || ')';
   select count(*) into n from public.companies where id in (c1, c2);
   r := r || case when n = 2 then E'\nPASS ' else E'\nFAIL ' end || 'anon can view companies (' || n || ')';
-  select count(*) into n from public.profiles;
-  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view profiles (' || n || ')';
-  select count(*) into n from public.repositories;
-  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view repositories' || ' (' || n || ')';
-  select count(*) into n from public.candidate_skills;
-  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view candidate skills' || ' (' || n || ')';
+  -- Count only the test users: real candidates may have made their profile public (#92).
+  select count(*) into n from public.profiles where id in (cand, emp, emp2, adm, fresh, cand2);
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view private profiles (' || n || ')';
+  select count(*) into n from public.repositories where profile_id in (cand, cand2);
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view repositories of private profiles' || ' (' || n || ')';
+  select count(*) into n from public.candidate_skills where profile_id in (cand, cand2);
+  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view skills of private profiles' || ' (' || n || ')';
   select count(*) into n from public.match_analyses;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'anon cannot view match analyses (' || n || ')';
   select count(*) into n from public.mock_interviews;
@@ -389,6 +390,18 @@ begin
   begin update public.companies set is_hidden = false where id = c1; failed := false;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'owner cannot unhide own company';
+  reset role;
+
+  -- ===== Public profiles (#92) =====
+  update public.profiles set is_public = true where id = cand2;
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+  select count(*) into n from public.profiles where id in (cand, cand2);
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'anon sees a public profile but not a private one (' || n || ')';
+  select count(*) into n from public.repositories where profile_id in (cand, cand2);
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'anon sees repositories of a public profile only (' || n || ')';
+  select count(*) into n from public.candidate_skills where profile_id in (cand, cand2);
+  r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'anon sees skills of a public profile only (' || n || ')';
   reset role;
 
   -- E'\n' (an escaped line break) works no matter how the file's own line breaks are saved.
