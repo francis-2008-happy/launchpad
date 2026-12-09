@@ -4,12 +4,18 @@
 //
 // GitHub is only called here, when the candidate clicks Import or Refresh. Pages
 // read the saved rows from the database, so they never wait on GitHub.
+//
+// Repositories and skills are saved with the server-only admin client (#99).
+// The database does not let candidates write these rows themselves, because
+// "verified" must mean the server found it in their real GitHub code. Every
+// write below is limited to the signed-in candidate's own rows (user.id).
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { GITHUB_TOKEN_COOKIE, GitHubRateLimitError, listRepositories, mapWithLimit } from "@/lib/github/api";
 import { selectReposToImport, toRepositoryRow } from "@/lib/github/import";
 import { scanRepository } from "@/lib/github/scan";
@@ -61,11 +67,12 @@ export async function importRepositories(): Promise<ImportState> {
     return gitHubErrorState(error, Boolean(token));
   }
 
+  const db = createAdminClient();
   let saved: { id: string; github_id: number }[] = [];
   if (selected.length > 0) {
     // Insert new repositories and update existing ones. onConflict uses the
     // unique (profile_id, github_id) pair, so re-importing never adds duplicates.
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("repositories")
       .upsert(
         selected.map((repo) => toRepositoryRow(repo, user.id, importedAt)),
@@ -80,8 +87,10 @@ export async function importRepositories(): Promise<ImportState> {
   }
 
   // Remove repositories that were deleted on GitHub (or are no longer among the most recent).
+  // Featured projects are kept (#99): the candidate wrote a description for them, and an
+  // older project dropping out of the newest 30 should not silently delete it.
   const keep = selected.map((repo) => repo.id);
-  const remove = supabase.from("repositories").delete().eq("profile_id", user.id);
+  const remove = db.from("repositories").delete().eq("profile_id", user.id).eq("is_featured", false);
   const { error: removeError } = keep.length > 0 ? await remove.not("github_id", "in", `(${keep.join(",")})`) : await remove;
   if (removeError) console.error("Failed to remove old repositories:", removeError);
 
@@ -132,18 +141,41 @@ async function saveDetectedSkills(
     });
   });
 
-  // Start fresh, so skills removed from a repository disappear on refresh.
-  const { error: clearError } = await supabase.from("candidate_skills").delete().eq("profile_id", profileId);
-  if (clearError) {
-    console.error("Failed to clear old skills:", clearError);
+  // Save the new evidence FIRST, then remove evidence this import no longer found (#99).
+  // In this order a failed save leaves the previous profile as it was, instead of empty.
+  const db = createAdminClient();
+  const { data: existing, error: existingError } = await db
+    .from("candidate_skills")
+    .select("id, repository_id, skill_id")
+    .eq("profile_id", profileId);
+  if (existingError) {
+    console.error("Failed to load old skills:", existingError);
     return null;
   }
+
   if (rows.length > 0) {
-    const { error: insertError } = await supabase.from("candidate_skills").insert(rows);
-    if (insertError) {
-      console.error("Failed to save skills:", insertError);
+    // One row per (repository, skill); if it already exists, just update its source.
+    const { error: saveError } = await db
+      .from("candidate_skills")
+      .upsert(rows, { onConflict: "repository_id,skill_id" });
+    if (saveError) {
+      console.error("Failed to save skills:", saveError);
       return null;
     }
+  }
+
+  const found = new Set(rows.map((row) => `${row.repository_id}:${row.skill_id}`));
+  const staleIds = existing
+    .filter((row) => !found.has(`${row.repository_id}:${row.skill_id}`))
+    .map((row) => row.id);
+  if (staleIds.length > 0) {
+    const { error: removeError } = await db
+      .from("candidate_skills")
+      .delete()
+      .eq("profile_id", profileId)
+      .in("id", staleIds);
+    // Not fatal: the new skills are saved; an old one may linger until the next refresh.
+    if (removeError) console.error("Failed to remove old skills:", removeError);
   }
   return new Set(rows.map((row) => row.skill_id)).size;
 }

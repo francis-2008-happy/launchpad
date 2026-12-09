@@ -112,6 +112,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          is_hidden: boolean
           logo_url: string | null
           name: string
           owner_id: string
@@ -123,6 +124,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_hidden?: boolean
           logo_url?: string | null
           name: string
           owner_id: string
@@ -133,6 +135,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_hidden?: boolean
           logo_url?: string | null
           name?: string
           owner_id?: string
@@ -186,6 +189,7 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          is_hidden: boolean
           is_remote: boolean
           location: string | null
           status: Database["public"]["Enums"]["job_status"]
@@ -199,6 +203,7 @@ export type Database = {
           created_at?: string
           description: string
           id?: string
+          is_hidden?: boolean
           is_remote?: boolean
           location?: string | null
           status?: Database["public"]["Enums"]["job_status"]
@@ -211,6 +216,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          is_hidden?: boolean
           is_remote?: boolean
           location?: string | null
           status?: Database["public"]["Enums"]["job_status"]
@@ -501,7 +507,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      moderate_company: {
+        Args: { company_id: string; hidden: boolean }
+        Returns: undefined
+      }
+      moderate_job: {
+        Args: { hidden: boolean; job_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       application_stage:

@@ -111,7 +111,7 @@ async function JobsList() {
   const { data: jobs } = company
     ? await supabase
         .from("jobs")
-        .select("id, title, location, is_remote, status, created_at, job_skills(skills(name)), applications(count)")
+        .select("id, title, location, is_remote, status, is_hidden, created_at, job_skills(skills(name)), applications(count)")
         .eq("company_id", company.id)
         .order("created_at", { ascending: false })
     : { data: null };
@@ -170,6 +170,12 @@ async function JobsList() {
                       >
                         {isOpen ? "Open" : "Closed"}
                       </span>
+                      {/* An admin hid this job (#96), so candidates cannot see it. */}
+                      {job.is_hidden && (
+                        <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
+                          Hidden by admin
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-sm text-muted">{details}</p>
                   </div>

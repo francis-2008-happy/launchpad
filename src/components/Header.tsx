@@ -64,6 +64,14 @@ async function UserNav() {
           Applications <span className="ml-1.5 rounded-full bg-primary-soft px-2 py-0.5 text-xs">{applicationCount}</span>
         </Link>
       )}
+      {role === "admin" && (
+        <Link
+          href="/admin"
+          className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-primary-text hover:bg-primary-soft"
+        >
+          Moderation
+        </Link>
+      )}
       <span className="max-w-40 truncate text-sm font-medium text-muted">Hi, {displayName}</span>
       <form action={signOut}>
         <button type="submit" className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-semibold transition hover:border-primary/40 hover:bg-primary-soft">

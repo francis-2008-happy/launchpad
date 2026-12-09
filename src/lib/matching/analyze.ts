@@ -81,8 +81,9 @@ export async function analyzeMatch(jobId: string, candidateId: string): Promise<
         strengths: match.strengths,
         gaps: match.gaps,
         explanation,
-        // A new analysis means any old resume summary (#78) may be out of date.
-        summary: null,
+        // Keep the resume summary (#78) if the skills behind it are unchanged; otherwise
+        // it may be out of date. (Before #99, an employer's Refresh always erased it.)
+        summary: saved?.skills_fingerprint === fingerprint ? saved.summary : null,
         skills_fingerprint: fingerprint,
       },
       { onConflict: "job_id,candidate_id" },
@@ -118,6 +119,13 @@ export async function draftResumeSummary(jobId: string, candidateId: string): Pr
   const strengths = saved.strengths as Strength[];
   if (strengths.length === 0) {
     throw new MatchError("Prove at least one of this job's skills in your repositories first.");
+  }
+
+  // Same cooldown as the analysis (#99): a summary drafted in the last minute is returned
+  // as it is, so repeated "Redraft" clicks can't use up the shared AI quota.
+  // updated_at changes whenever the row is saved, including when a summary is saved.
+  if (saved.summary && Date.now() - Date.parse(saved.updated_at) < REFRESH_COOLDOWN_MS) {
+    return saved.summary;
   }
 
   const summary = await generateText({
