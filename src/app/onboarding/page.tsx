@@ -6,7 +6,9 @@
 // Each role card is a <label> around a hidden native radio button, so it works
 // with a mouse, a keyboard (Tab, then arrow keys), and screen readers.
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { completeOnboarding } from "@/app/actions/onboarding";
+import { OnboardingNextInput } from "@/components/onboarding-next-input";
 import { BriefcaseIcon, CheckIcon, CodeIcon } from "@/components/icons";
 
 export const metadata: Metadata = {
@@ -73,6 +75,10 @@ export default function OnboardingPage() {
         </div>
 
         <form action={completeOnboarding} className="mt-10">
+          {/* Where to go after choosing a role, e.g. back to a job (#99). */}
+          <Suspense fallback={null}>
+            <OnboardingNextInput />
+          </Suspense>
           <fieldset>
             <legend className="sr-only">I am</legend>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">

@@ -1,4 +1,4 @@
-import { computeMatch, skillCredit, skillsFingerprint, type Evidence, type RequiredSkill } from "./score";
+import { computeMatch, fingerprintFromIds, skillCredit, skillsFingerprint, type Evidence, type RequiredSkill } from "./score";
 
 const react: RequiredSkill = { id: "s-react", name: "React" };
 const docker: RequiredSkill = { id: "s-docker", name: "Docker" };
@@ -86,6 +86,15 @@ describe("skillsFingerprint", () => {
     const before = skillsFingerprint([react], proof(react, "1"));
     const after = skillsFingerprint([react, docker], proof(react, "1"));
     expect(after).not.toBe(before);
+  });
+
+  it("matches fingerprintFromIds for the same data (#99)", () => {
+    const evidence = [...proof(react, "1"), ...proof(ts, "2")];
+    const fromIds = fingerprintFromIds(
+      [ts.id, react.id],
+      evidence.map((item) => ({ skillId: item.skillId, repositoryId: item.repository.id })),
+    );
+    expect(fromIds).toBe(skillsFingerprint([react, ts], evidence));
   });
 });
 

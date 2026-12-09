@@ -3,6 +3,7 @@
 
 import { createClient } from "@/lib/supabase/server"; // Adjust path if your client export is named differently
 import { redirect } from "next/navigation";
+import { safeNextPath } from "@/lib/safe-next";
 
 export async function completeOnboarding(formData: FormData): Promise<void> {
   const supabase = await createClient();
@@ -30,5 +31,8 @@ export async function completeOnboarding(formData: FormData): Promise<void> {
     throw new Error("Could not save your role. Please try again.");
   }
 
-  redirect(role === "candidate" ? "/candidate/dashboard" : "/employer/dashboard");
+  // Back to where the user was heading (for example the job they wanted to apply to,
+  // #99), if that is a safe page on our site. Otherwise to their dashboard.
+  const next = safeNextPath(formData.get("next"));
+  redirect(next ?? (role === "candidate" ? "/candidate/dashboard" : "/employer/dashboard"));
 }

@@ -8,6 +8,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { dashboardPathFor } from "@/lib/roles";
+import { safeNextPath } from "@/lib/safe-next";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -82,8 +83,10 @@ export async function proxy(request: NextRequest) {
     const role = profile?.role ?? null;
 
     // New users (no role yet) go to onboarding.
+    // Keep where they were heading (e.g. a job page), so onboarding can send them back (#99).
     if (!role && !isOnboarding) {
-      return redirectWithCookies("/onboarding");
+      const next = safeNextPath(pathname + request.nextUrl.search);
+      return redirectWithCookies("/onboarding", next ? `?next=${encodeURIComponent(next)}` : "");
     }
 
     // A role can only be picked once, so users who have one skip onboarding.

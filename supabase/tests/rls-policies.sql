@@ -134,6 +134,7 @@ begin
   begin update public.profiles set is_public = true where id = cand; get diagnostics n = row_count; failed := n = 0;
   exception when others then failed := true; end;
   r := r || case when not failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate can make own profile public';
+  update public.profiles set is_public = false where id = cand;  -- back to private for the checks below
   begin update public.repositories set github_id = 4242 where id = rep1; failed := false;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot change repository details';
@@ -167,8 +168,10 @@ begin
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot use another candidate''s repository as proof';
   update public.repositories set is_featured = true, featured_description = 'My best work' where id = rep1; get diagnostics n = row_count;
   r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'candidate can feature own repository';
-  update public.repositories set name = 'hacked' where id = rep2; get diagnostics n = row_count;
-  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot edit another candidate''s repository';
+  -- Refused either way: 0 rows (RLS) or an error (column lock from #99).
+  begin update public.repositories set name = 'hacked' where id = rep2; get diagnostics n = row_count; failed := n = 0;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot edit another candidate''s repository';
   delete from public.candidate_skills where profile_id = cand2; get diagnostics n = row_count;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'candidate cannot delete another candidate''s skills';
   -- Match analyses (#69)
@@ -236,8 +239,9 @@ begin
   r := r || case when n = 1 then E'\nPASS ' else E'\nFAIL ' end || 'employer sees skills of own applicant' || ' (' || n || ')';
   select count(*) into n from public.repositories where profile_id = cand2;
   r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot see repositories of a non-applicant' || ' (' || n || ')';
-  update public.repositories set name = 'hacked' where id = rep1; get diagnostics n = row_count;
-  r := r || case when n = 0 then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot edit applicant repository';
+  begin update public.repositories set name = 'hacked' where id = rep1; get diagnostics n = row_count; failed := n = 0;
+  exception when others then failed := true; end;
+  r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot edit applicant repository';
   begin insert into public.repositories (profile_id, github_id, name, url) values (emp, 2001, 'emp-repo', 'https://github.com/t_emp/emp-repo'); failed := false;
   exception when others then failed := true; end;
   r := r || case when failed then E'\nPASS ' else E'\nFAIL ' end || 'employer cannot import repositories';
